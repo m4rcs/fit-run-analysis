@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4
+        with:
+          version: "2026.12.3"
+      - run: test -z "$(mise exec -- gofmt -l .)"
+      - run: mise exec -- go vet ./...
+      - run: mise exec -- go test -race -cover ./...
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4
+        with:
+          version: "2026.12.3"
+          cache_save: false
+      - run: mise exec -- bash scripts/package-release.sh dist
+      - run: |
+          cd dist
+          shasum -a 256 -c SHA256SUMS
+          tar -xzf runfit-linux-amd64.tar.gz runfit
+          ./runfit --help
+          rm runfit
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*.tar.gz dist/SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
