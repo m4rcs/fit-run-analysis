@@ -1,16 +1,37 @@
 # FIT run analysis
 
 `runfit` turns the original FIT for one completed run into a compact report without sending the file or GPS
-coordinates anywhere. It accepts one running session, including treadmill and trail. The optional OpenCode skill
-helps interpret the report. It works with a local file and needs no Garmin account; a configured Garmin MCP is
-only needed if you want to fetch an activity directly from Garmin.
+coordinates anywhere. It accepts one running session, including treadmill and trail. The optional agent skill helps
+interpret the report in Claude Code, Codex, OpenCode, and other agents supported by [`skills`](https://skills.sh).
+It works with a local file and needs no Garmin account; a configured Garmin MCP is only needed if you want to fetch
+an activity directly from Garmin.
 
 ## Install
 
+### 1. Install the skill
+
+From the project where you want to use it, run:
+
+```bash
+npx skills add m4rcs/fit-run-analysis --skill fit-run-analysis
+```
+
+Choose your agents when prompted. Use `-g` for a user-wide install, or use `--agent '*'` to target all supported
+agents. To target specific agents, for example:
+
+```bash
+npx skills add m4rcs/fit-run-analysis --skill fit-run-analysis -a claude-code -a codex -a opencode
+```
+
+Then ask your agent to use `fit-run-analysis` with the path to the run. The installer copies the skill instructions;
+install the analyzer separately so the agent can execute it.
+
+### 2. Install `runfit`
+
 Download the archive for your platform and `SHA256SUMS` from
-[GitHub Releases](https://github.com/m4rcs/fit-run-analysis/releases). Archives are available for Linux and macOS,
-on AMD64 and ARM64. In the download directory, verify the checksum and install the binary and skill. For example,
-on Apple Silicon:
+[GitHub Releases](https://github.com/m4rcs/fit-run-analysis/releases). Archives are available for Linux, macOS, and
+Windows on AMD64 and ARM64. Verify the archive and place `runfit` (or `runfit.exe` on Windows) somewhere on
+the agent process's `PATH`. For example, on Apple Silicon:
 
 ```bash
 (
@@ -19,17 +40,18 @@ on Apple Silicon:
   grep -F "  $asset" SHA256SUMS | shasum -a 256 -c
   unpacked="$(mktemp -d)"
   trap 'rm -rf -- "$unpacked"' EXIT
-  tar -xzf "$asset" -C "$unpacked" runfit SKILL.md
+  tar -xzf "$asset" -C "$unpacked" runfit
   bin_dir="$HOME/.local/bin"
-  skill_dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills/fit-run-analysis"
-  install -d "$bin_dir" "$skill_dir"
+  install -d "$bin_dir"
   install -m 755 "$unpacked/runfit" "$bin_dir/runfit"
-  install -m 644 "$unpacked/SKILL.md" "$skill_dir/SKILL.md"
 )
 ```
 
-Make sure `$HOME/.local/bin` is on the OpenCode process's `PATH` and invoke `@fit-run-analysis` with the FIT path.
-For a project-only install, put `SKILL.md` in that project's `.opencode/skills/fit-run-analysis/`.
+On Windows, compare the result of `Get-FileHash -Algorithm SHA256 <archive>` in PowerShell with the entry for
+that archive in `SHA256SUMS`. Extract `runfit.exe` with `tar -xzf <archive>` and place it in a directory on
+your `PATH`. You can also give the agent the executable's absolute path.
+
+If the agent cannot run local commands, run the CLI in your terminal and give the agent the text or JSON report.
 
 ## Usage
 
